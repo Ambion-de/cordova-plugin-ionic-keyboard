@@ -19,7 +19,7 @@
 
 #import "CDVIonicKeyboard.h"
 #import <Cordova/CDVAvailability.h>
-#import <Cordova/NSDictionary+CordovaPreferences.h>
+#import <Cordova/CDVSettingsDictionary.h>
 #import <objc/runtime.h>
 
 typedef enum : NSUInteger {
@@ -66,7 +66,7 @@ NSString* UITraitsClassString;
     WKClassString = [@[@"WK", @"Content", @"View"] componentsJoinedByString:@""];
     UITraitsClassString = [@[@"UI", @"Text", @"Input", @"Traits"] componentsJoinedByString:@""];
 
-    CDVSettingsDictionary *settings = [CDVSettingsDictionary init];
+    CDVSettingsDictionary *settings = self.commandDelegate.settings;
 
     self.disableScroll = ![settings cordovaBoolSettingForKey:@"ScrollEnabled" defaultValue:NO];
 
