@@ -66,9 +66,10 @@ NSString* UITraitsClassString;
     WKClassString = [@[@"WK", @"Content", @"View"] componentsJoinedByString:@""];
     UITraitsClassString = [@[@"UI", @"Text", @"Input", @"Traits"] componentsJoinedByString:@""];
 
-    NSDictionary *settings = self.commandDelegate.settings;
+    CDVSettingsDictionary *settings = [CDVSettingsDictionary init];
 
     self.disableScroll = ![settings cordovaBoolSettingForKey:@"ScrollEnabled" defaultValue:NO];
+
 
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(statusBarDidChangeFrame:) name: UIApplicationDidChangeStatusBarFrameNotification object:nil];
 
@@ -131,8 +132,10 @@ NSString* UITraitsClassString;
 
 - (void)resetScrollView
 {
-    UIScrollView *scrollView = [self.webView scrollView];
+  if ([self.webView respondsToSelector:@selector(scrollView)]) {
+    UIScrollView *scrollView = [self.webView performSelector:@selector(scrollView)];
     [scrollView setContentInset:UIEdgeInsetsZero];
+  }
 }
 
 - (void)onKeyboardWillHide:(NSNotification *)sender
@@ -161,7 +164,7 @@ NSString* UITraitsClassString;
         [self setKeyboardHeight:height delay:duration+0.2];
         [self resetScrollView];
     }
-    
+
     [self setKeyboardStyle:self.keyboardStyle];
 
     NSString *js = [NSString stringWithFormat:@"Keyboard.fireOnShowing(%d);", (int)height];
@@ -214,17 +217,18 @@ NSString* UITraitsClassString;
 
 - (void)_updateFrame
 {
-    CGSize statusBarSize = [[UIApplication sharedApplication] statusBarFrame].size;
-    int statusBarHeight = MIN(statusBarSize.width, statusBarSize.height);
-    
+    CGRect statusBarSize = self.viewController.view.window.windowScene.statusBarManager.statusBarFrame;
+    int statusBarHeight = MIN(statusBarSize.size.width, statusBarSize.size.height);
+
     int _paddingBottom = (int)self.paddingBottom;
-        
+
     if (statusBarHeight == 40) {
         _paddingBottom = _paddingBottom + 20;
     }
     NSLog(@"CDVIonicKeyboard: updating frame");
     // NOTE: to handle split screen correctly, the application's window bounds must be used as opposed to the screen's bounds.
-    CGRect f = [[[[UIApplication sharedApplication] delegate] window] bounds];
+    CGRect f = self.viewController.view.window.bounds;
+
     CGRect wf = self.webView.frame;
     switch (self.keyboardResizes) {
         case ResizeBody:
@@ -261,12 +265,12 @@ NSString* UITraitsClassString;
     }) : imp_implementationWithBlock(^(id _s) {
         return UIKeyboardAppearanceLight;
     });
-    
+
     if (self.isWK) {
         for (NSString* classString in @[WKClassString, UITraitsClassString]) {
             Class c = NSClassFromString(classString);
             Method m = class_getInstanceMethod(c, @selector(keyboardAppearance));
-            
+
             if (m != NULL) {
                 method_setImplementation(m, newImp);
             } else {
@@ -278,7 +282,7 @@ NSString* UITraitsClassString;
         for (NSString* classString in @[UIClassString, UITraitsClassString]) {
             Class c = NSClassFromString(classString);
             Method m = class_getInstanceMethod(c, @selector(keyboardAppearance));
-            
+
             if (m != NULL) {
                 method_setImplementation(m, newImp);
             } else {
@@ -328,15 +332,18 @@ static IMP WKOriginalImp;
     if (disableScroll == _disableScroll) {
         return;
     }
-    if (disableScroll) {
-        self.webView.scrollView.scrollEnabled = NO;
-        self.webView.scrollView.delegate = self;
+
+    if ([self.webView respondsToSelector:@selector(scrollView)]) {
+      UIScrollView *scrollView = [self.webView performSelector:@selector(scrollView)];
+      if (disableScroll) {
+        scrollView.scrollEnabled = NO;
+        scrollView.delegate = self;
+      } else {
+        scrollView.scrollEnabled = YES;
+        scrollView.delegate = nil;
+      }
+      _disableScroll = disableScroll;
     }
-    else {
-        self.webView.scrollView.scrollEnabled = YES;
-        self.webView.scrollView.delegate = nil;
-    }
-    _disableScroll = disableScroll;
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
